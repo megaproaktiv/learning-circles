@@ -1,3 +1,5 @@
+<img src="assets/icon-256.png" width="96" alt="Learning Circles icon" align="right">
+
 # Learning Circles
 
 Learning Circles is a desktop app for learning with index cards, repeat circles and mind maps. It follows the learning method Tony Buzan described: learn in short sessions, repeat at growing intervals, and organise what you learn as mind maps.
@@ -124,7 +126,7 @@ Claude Desktop needs to connect to the HTTP endpoint.
 Its config file starts local servers as commands, so you need a small bridge between the two. 
 Put this in ~/Library/Application Support/Claude/claude_desktop_config.json:
 
-json
+```json
 {
   "mcpServers": {
     "learning-circles": {
@@ -133,6 +135,7 @@ json
     }
   }
 }
+```
 
 ---
 
@@ -164,6 +167,6 @@ sh packaging/package-macos.sh  # dist/LearningCircles-<version>-macos.dmg (on a 
 sh packaging/package-windows.sh  # dist/LearningCircles-<version>-windows-x64.zip
 ```
 
-The macOS package needs `rustup target add x86_64-apple-darwin`. The Windows package needs `rustup target add x86_64-pc-windows-gnu` and MinGW-w64 (`brew install mingw-w64` on a Mac).
+The macOS package needs `rustup target add x86_64-apple-darwin`. The icon (`assets/`) is drawn by `python3 packaging/make_icon.py`. The Windows package needs `rustup target add x86_64-pc-windows-gnu` and MinGW-w64 (`brew install mingw-w64` on a Mac).
 
 Learning Circles is an independent app. It is not affiliated with or endorsed by Tony Buzan's estate or the Buzan organisation. "Mind Map" may be a trademark of its owners.

@@ -62,6 +62,7 @@ The first release.
 
 ### Packages
 
+- An app icon: the repeat circles as coloured rings with an index card in the centre. It is used for the Mac app, the Windows program, and the window and task bar.
 - macOS disk image for Apple silicon and Intel Macs (macOS 11 or later).
 - Windows zip for 64-bit Windows 10 and 11.
 

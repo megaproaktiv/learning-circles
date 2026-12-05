@@ -25,6 +25,9 @@ fn main() -> eframe::Result<()> {
         .with_title("Learning Circles")
         .with_inner_size([1280.0, 800.0])
         .with_min_inner_size([1100.0, 660.0]);
+    if let Some(icon) = window_icon() {
+        viewport = viewport.with_icon(icon);
+    }
     if screenshot.is_some() {
         viewport = viewport.with_active(false);
         #[cfg(windows)]
@@ -51,4 +54,12 @@ fn main() -> eframe::Result<()> {
         options,
         Box::new(move |cc| Ok(Box::new(app::LearnApp::new(cc, screenshot)))),
     )
+}
+
+/// The app icon for the window, task bar and Dock (assets/icon-256.png, built in).
+fn window_icon() -> Option<egui::IconData> {
+    let img = image::load_from_memory_with_format(include_bytes!("../assets/icon-256.png"), image::ImageFormat::Png).ok()?;
+    let rgba = img.to_rgba8();
+    let (width, height) = rgba.dimensions();
+    Some(egui::IconData { rgba: rgba.into_raw(), width, height })
 }

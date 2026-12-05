@@ -29,11 +29,11 @@ lipo -create -output "$APP/Contents/MacOS/$BIN" \
 # The icon.
 ICONSET="$WORK/AppIcon-$VERSION.iconset"
 mkdir -p "$ICONSET"
-python3 packaging/make_icon.py "$WORK/icon-1024.png" 1024
+# assets/icon.png is drawn by packaging/make_icon.py.
 for s in 16 32 128 256 512; do
-  sips -z $s $s "$WORK/icon-1024.png" --out "$ICONSET/icon_${s}x${s}.png" >/dev/null
+  sips -z $s $s assets/icon.png --out "$ICONSET/icon_${s}x${s}.png" >/dev/null
   d=$((s * 2))
-  sips -z $d $d "$WORK/icon-1024.png" --out "$ICONSET/icon_${s}x${s}@2x.png" >/dev/null
+  sips -z $d $d assets/icon.png --out "$ICONSET/icon_${s}x${s}@2x.png" >/dev/null
 done
 iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
 
@@ -76,5 +76,15 @@ cp -R "$APP" "$STAGE/"
 ln -s /Applications "$STAGE/Applications"
 DMG="$DIST/LearningCircles-$VERSION-macos.dmg"
 [ -e "$DMG" ] && mv "$DMG" "$WORK/old-$(date +%s).dmg"
-hdiutil create -volname "$NAME $VERSION" -srcfolder "$STAGE" -ov -format UDZO "$DMG" >/dev/null
+# Made in steps (blank image, copy, detach, compress): "hdiutil create -srcfolder"
+# fails with "resource busy" when Spotlight holds its temporary volume.
+RW="$WORK/rw-$(date +%s).dmg"
+SIZE_MB=$(( $(du -sm "$STAGE" | cut -f1) + 20 ))
+hdiutil create -size "${SIZE_MB}m" -fs HFS+ -volname "$NAME $VERSION" -type UDIF "$RW" >/dev/null
+MNT=$(hdiutil attach "$RW" -nobrowse -noautoopen | sed -n 's|.*\(/Volumes/.*\)$|\1|p' | tail -1)
+mdutil -i off "$MNT" >/dev/null 2>&1 || true
+ditto "$STAGE" "$MNT"
+sync
+hdiutil detach "$MNT" >/dev/null 2>&1 || hdiutil detach -force "$MNT" >/dev/null
+hdiutil convert "$RW" -format UDZO -imagekey zlib-level=9 -o "$DMG" >/dev/null
 echo "$DMG"
