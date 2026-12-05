@@ -18,7 +18,9 @@ CARGO_TARGET_DIR="$WIN_TARGET" cargo build --release --target x86_64-pc-windows-
 
 mkdir -p "$STAGE/Learning Circles"
 cp "$WIN_TARGET/x86_64-pc-windows-gnu/release/learning-circles.exe" "$STAGE/Learning Circles/Learning Circles.exe"
-cp README.md CHANGELOG.md LICENSE "$STAGE/Learning Circles/" 2>/dev/null || cp README.md CHANGELOG.md "$STAGE/Learning Circles/"
+cp README.md CHANGELOG.md "$STAGE/Learning Circles/"
+# Windows line endings, so Notepad shows it properly everywhere.
+sed 's/$/\r/' packaging/first-start-windows.txt > "$STAGE/Learning Circles/First start.txt"
 
 ZIP="$PWD/$DIST/LearningCircles-$VERSION-windows-x64.zip"
 [ -e "$ZIP" ] && mv "$ZIP" "$DIST/windows-work/old-$(date +%s).zip"

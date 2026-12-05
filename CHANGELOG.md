@@ -5,6 +5,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and
 
 ## [Unreleased]
 
+## [0.1.1] - 2026-12-05
+
+### Changed
+
+- The logo at the top of the window is now the app icon.
+- Settings shows a link to new versions and help on GitHub, next to the version number.
+
+### Added
+
+- A "First start" guide inside both downloads. It explains how to open the unsigned app the first time: "Open Anyway" on a Mac, "Run anyway" in Windows SmartScreen.
+
 ## [0.1.0] - 2026-12-05
 
 The first release.
@@ -66,5 +77,6 @@ The first release.
 - macOS disk image for Apple silicon and Intel Macs (macOS 11 or later).
 - Windows zip for 64-bit Windows 10 and 11.
 
-[Unreleased]: https://github.com/megaproaktiv/learning-circles/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/megaproaktiv/learning-circles/compare/v0.1.1...HEAD
+[0.1.1]: https://github.com/megaproaktiv/learning-circles/compare/v0.1.0...v0.1.1
 [0.1.0]: https://github.com/megaproaktiv/learning-circles/releases/tag/v0.1.0

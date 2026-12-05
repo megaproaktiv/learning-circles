@@ -1,6 +1,6 @@
 [package]
 name = "learning-circles"
-version = "0.1.0"
+version = "0.1.1"
 edition = "2021"
 description = "Learning Circles: learn with index cards, repeat circles and mind maps (after Tony Buzan)."
 

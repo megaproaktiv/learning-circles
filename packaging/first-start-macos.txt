@@ -1,0 +1,18 @@
+Learning Circles - first start on a Mac
+=======================================
+
+1. Drag "Learning Circles" onto the "Applications" folder next to it.
+2. Open Applications and start Learning Circles.
+
+The app is not notarised by Apple, so macOS asks once before it opens it:
+
+- macOS 14 (Sonoma) or earlier: right-click the app, choose "Open",
+  then click "Open" again.
+- macOS 15 (Sequoia) or later: start the app once and close the warning.
+  Then open System Settings > Privacy & Security, scroll down and click
+  "Open Anyway" next to Learning Circles.
+
+After that it starts normally. Your cards are kept on this Mac in
+~/Library/Application Support/LearningCircles
+
+Help and new versions: https://github.com/megaproaktiv/learning-circles

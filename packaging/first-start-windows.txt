@@ -1,0 +1,14 @@
+Learning Circles - first start on Windows
+=========================================
+
+1. Unzip this folder (right-click the zip > "Extract All...").
+   The app does not start properly from inside the zip.
+2. Open the extracted "Learning Circles" folder and start
+   "Learning Circles.exe".
+3. The app is not signed, so Windows SmartScreen may say
+   "Windows protected your PC". Click "More info", then "Run anyway".
+
+Needs 64-bit Windows 10 or 11. Your cards are kept on this PC in
+%APPDATA%\LearningCircles
+
+Help and new versions: https://github.com/megaproaktiv/learning-circles

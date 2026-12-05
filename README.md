@@ -143,14 +143,14 @@ Put this in ~/Library/Application Support/Claude/claude_desktop_config.json:
 
 ### macOS (Apple silicon and Intel, macOS 11 or later)
 
-1. Open `LearningCircles-0.1.0-macos.dmg` and drag **Learning Circles** into **Applications**.
+1. Open `LearningCircles-0.1.1-macos.dmg` and drag **Learning Circles** into **Applications**.
 2. The app is not notarised by Apple, so the first start needs one extra step:
    - **macOS 14 or earlier:** right-click the app and choose **Open**, then **Open** again.
    - **macOS 15 or later:** open it once. Then go to *System Settings › Privacy & Security* and click **Open Anyway**.
 
 ### Windows (Windows 10 or 11, 64-bit)
 
-1. Unzip `LearningCircles-0.1.0-windows-x64.zip`.
+1. Unzip `LearningCircles-0.1.1-windows-x64.zip`.
 2. Start **Learning Circles.exe**.
 3. If Windows SmartScreen warns about an unknown publisher, click **More info › Run anyway**.
 

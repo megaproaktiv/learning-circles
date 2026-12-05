@@ -28,6 +28,14 @@ const RED: Color32 = Color32::from_rgb(220, 70, 70);
 const BLUE: Color32 = Color32::from_rgb(58, 120, 230);
 const SESSION_CHOICES: [u32; 4] = [15, 30, 45, 60];
 
+/// The app icon as a texture for the logo at the top.
+fn logo_texture(ctx: &egui::Context) -> Option<egui::TextureHandle> {
+    let img = image::load_from_memory_with_format(include_bytes!("../assets/icon-64.png"), image::ImageFormat::Png).ok()?.to_rgba8();
+    let size = [img.width() as usize, img.height() as usize];
+    let pixels = egui::ColorImage::from_rgba_unmultiplied(size, img.as_raw());
+    Some(ctx.load_texture("app_logo", pixels, egui::TextureOptions::LINEAR))
+}
+
 pub fn stage_color(s: Stage) -> Color32 {
     match s {
         Stage::New => Color32::from_rgb(150, 156, 170),
@@ -428,6 +436,8 @@ pub struct LearnApp {
     run_order: Vec<u32>,
     /// The blurred picture of the app shown behind a card while learning.
     backdrop: Backdrop,
+    /// The app icon, shown as the logo at the top (made on first use).
+    logo: Option<egui::TextureHandle>,
     /// The MCP server inside the window, while it is switched on.
     mcp_http: Option<crate::mcp::HttpServer>,
     mcp_error: Option<String>,
@@ -519,6 +529,7 @@ impl LearnApp {
             before_run: None,
             run_order: Vec::new(),
             backdrop: Backdrop::None,
+            logo: None,
             mcp_http: None,
             mcp_error: None,
             screenshot,
@@ -1490,9 +1501,19 @@ impl LearnApp {
         let left = ui
             .scope_builder(UiBuilder::new().max_rect(full).layout(Layout::left_to_right(Align::Center)), |ui| {
                 ui.add_space(4.0);
-                let (r, _) = ui.allocate_exact_size(vec2(30.0, 30.0), Sense::hover());
-                for (i, st) in [Stage::HalfYear, Stage::Week, Stage::Min10, Stage::Learning].iter().enumerate() {
-                    ui.painter().circle_filled(r.center(), 14.0 - i as f32 * 3.5, stage_color(*st));
+                let (r, _) = ui.allocate_exact_size(vec2(32.0, 32.0), Sense::hover());
+                if self.logo.is_none() {
+                    self.logo = logo_texture(ui.ctx());
+                }
+                match &self.logo {
+                    Some(tex) => {
+                        ui.painter().image(tex.id(), r, Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)), Color32::WHITE);
+                    }
+                    None => {
+                        for (i, st) in [Stage::HalfYear, Stage::Week, Stage::Min10, Stage::Learning].iter().enumerate() {
+                            ui.painter().circle_filled(r.center(), 14.0 - i as f32 * 3.5, stage_color(*st));
+                        }
+                    }
                 }
                 ui.vertical(|ui| {
                     ui.spacing_mut().item_spacing.y = 0.0;
@@ -3205,7 +3226,10 @@ impl LearnApp {
                 );
                 ui.add_space(6.0);
                 ui.separator();
-                ui.label(RichText::new(format!("Learning Circles {}", env!("CARGO_PKG_VERSION"))).size(12.0).color(MUTED));
+                ui.horizontal(|ui| {
+                    ui.label(RichText::new(format!("Learning Circles {}", env!("CARGO_PKG_VERSION"))).size(12.0).color(MUTED));
+                    ui.hyperlink_to(RichText::new("New versions and help on GitHub").size(12.0), "https://github.com/megaproaktiv/learning-circles/releases");
+                });
             });
         if !open {
             self.settings_open = false;
