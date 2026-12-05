@@ -364,6 +364,8 @@ enum ViewerAction {
     Edit,
     Delete,
     Close,
+    /// Go to another card of the learning run (back or forth).
+    Go(u32),
 }
 
 pub struct LearnApp {
@@ -421,6 +423,9 @@ pub struct LearnApp {
     run_total: Option<f64>,
     /// The learning session's own end, to go back to after a headline's practice exam.
     before_run: Option<f64>,
+    /// The cards of this learning run in their order. Answered cards keep
+    /// their place, so you can go back to them; a practice exam is shuffled.
+    run_order: Vec<u32>,
     /// The blurred picture of the app shown behind a card while learning.
     backdrop: Backdrop,
     /// The MCP server inside the window, while it is switched on.
@@ -512,6 +517,7 @@ impl LearnApp {
             exam_run: false,
             run_total: None,
             before_run: None,
+            run_order: Vec::new(),
             backdrop: Backdrop::None,
             mcp_http: None,
             mcp_error: None,
@@ -909,6 +915,7 @@ impl LearnApp {
         self.exam_run = false;
         self.run_total = None;
         self.before_run = None;
+        self.run_order.clear();
         self.store.finish_session(now());
         self.store.session_end = None;
         self.sync_current();
@@ -986,6 +993,7 @@ impl LearnApp {
         self.store.session_end = self.session_end;
         self.store.last_session = Some(t);
         self.manual_ticks.clear();
+        self.run_order.clear();
         self.break_over = false;
         self.review = true;
         self.dirty = true;
@@ -1022,6 +1030,7 @@ impl LearnApp {
     fn end_learning(&mut self) {
         self.close_exam();
         self.exam_run = false;
+        self.run_order.clear();
         self.run_total = None;
         self.before_run = None;
         let n = self.store.finish_session(now());
@@ -1046,6 +1055,7 @@ impl LearnApp {
     fn next_day(&mut self) {
         self.close_exam();
         self.exam_run = false;
+        self.run_order.clear();
         self.run_total = None;
         self.before_run = None;
         let (moved, due) = self.store.next_day(now());
@@ -1084,6 +1094,7 @@ impl LearnApp {
         self.exam_run = false;
         self.run_total = None;
         self.focus.clear();
+        self.run_order.clear();
         self.review = false;
         self.viewer = None;
         self.editor = None;
@@ -1181,6 +1192,7 @@ impl LearnApp {
             self.exam_run = true;
         }
         self.focus = ids.clone();
+        self.run_order.clear();
         self.dirty = true;
         if !running && !exam {
             self.start_learning();
@@ -1211,27 +1223,56 @@ impl LearnApp {
         }
     }
 
-    /// Open the next card waiting in the centre circle. Returns false if it's empty.
-    fn open_next(&mut self, after: Option<u32>) -> bool {
-        // In practice exam mode only multiple-choice cards are asked.
+    /// Bring the order of this learning run up to date: cards that left
+    /// "Learn now" drop out, new ones are added at the end (shuffled in a
+    /// practice exam, oldest first otherwise). Answered cards keep their place.
+    fn refresh_run(&mut self) {
         let exam = self.exam_on();
-        let mut list: Vec<&Card> = self
+        let focus = &self.focus;
+        let eligible: Vec<&Card> = self
             .store
             .cards
             .iter()
-            .filter(|c| c.stage == Stage::Learning && c.pending.is_none() && (!exam || c.kind == Kind::Choice))
+            .filter(|c| c.stage == Stage::Learning && (!exam || c.kind == Kind::Choice) && (focus.is_empty() || focus.contains(&c.id)))
             .collect();
-        // Cards chosen from a mind map come first.
-        if !self.focus.is_empty() {
-            let first: Vec<&Card> = list.iter().copied().filter(|c| self.focus.contains(&c.id)).collect();
-            if first.is_empty() {
-                self.focus.clear();
-            } else {
-                list = first;
+        let keep: BTreeSet<u32> = eligible.iter().map(|c| c.id).collect();
+        self.run_order.retain(|id| keep.contains(id));
+        let mut new: Vec<&Card> = eligible.into_iter().filter(|c| !self.run_order.contains(&c.id)).collect();
+        if exam {
+            // A practice exam asks its questions in a new random order every time.
+            let mut seed = (now() * 1_000_000.0) as u64 | 1;
+            for i in (1..new.len()).rev() {
+                seed ^= seed << 13;
+                seed ^= seed >> 7;
+                seed ^= seed << 17;
+                new.swap(i, (seed % (i as u64 + 1)) as usize);
             }
+        } else {
+            new.sort_by(|a, b| a.seen.total_cmp(&b.seen).then(a.number.cmp(&b.number)));
         }
-        list.sort_by(|a, b| a.seen.total_cmp(&b.seen).then(a.number.cmp(&b.number)));
-        let pick = list.iter().find(|c| Some(c.id) != after).or_else(|| list.first()).map(|c| c.id);
+        let ids: Vec<u32> = new.iter().map(|c| c.id).collect();
+        self.run_order.extend(ids);
+    }
+
+    /// Open the next card waiting in the centre circle. Returns false if it's empty.
+    fn open_next(&mut self, after: Option<u32>) -> bool {
+        self.refresh_run();
+        let waiting = |app: &LearnApp| -> Vec<u32> {
+            app.run_order.iter().copied().filter(|id| app.store.get(*id).is_some_and(|c| c.pending.is_none())).collect()
+        };
+        let mut list = waiting(self);
+        // Cards chosen from a mind map come first; then the rest of "Learn now".
+        if list.is_empty() && !self.focus.is_empty() {
+            self.focus.clear();
+            self.refresh_run();
+            list = waiting(self);
+        }
+        // The next waiting card after this one in the run's order.
+        let pick = match after.and_then(|a| self.run_order.iter().position(|x| *x == a)) {
+            Some(p) => self.run_order[p + 1..].iter().chain(self.run_order[..p].iter()).copied().find(|id| list.contains(id)),
+            None => list.iter().copied().find(|id| Some(*id) != after),
+        }
+        .or_else(|| list.first().copied());
         match pick {
             Some(id) => {
                 self.open_card(id);
@@ -2302,6 +2343,9 @@ impl LearnApp {
         }
         let pic = card.image.clone().and_then(|n| self.picture(ctx, &n));
         let t = now();
+        if self.session_end.is_some() && card.stage == Stage::Learning && !self.run_order.contains(&card.id) {
+            self.refresh_run();
+        }
         let mut action = ViewerAction::None;
         let mut open = true;
         let review = self.review;
@@ -2334,32 +2378,42 @@ impl LearnApp {
         ctx.move_to_top(egui::LayerId::new(egui::Order::Middle, Id::new(("viewer", fit.size))));
         // While learning: "Card 3 of 20" and the time left, in the card's header.
         let left = self.session_end.map(|e| (e - t).max(0.0));
+        // Where this card is in the run: (position, how many, answered, how many answered).
         let count = match left {
-            Some(_) if card.stage == Stage::Learning => {
-                let run: Vec<&Card> = self
-                    .store
-                    .cards
-                    .iter()
-                    .filter(|c| {
-                        c.stage == Stage::Learning
-                            && (self.focus.is_empty() || self.focus.contains(&c.id))
-                            && (!exam_on || c.kind == Kind::Choice)
-                    })
-                    .collect();
-                let n = run.len().max(1);
-                let done = run.iter().filter(|c| c.pending.is_some()).count();
+            Some(_) if card.stage == Stage::Learning => self.run_order.iter().position(|x| *x == card.id).map(|p| {
+                let done = self.run_order.iter().filter(|id| self.store.get(**id).is_some_and(|c| c.pending.is_some())).count();
+                let n = self.run_order.len();
                 let answered = card.pending.is_some();
-                Some((if answered { done } else { done + 1 }.clamp(1, n), n, answered))
-            }
+                // A practice exam counts the questions answered so far (its order is shuffled).
+                let k = if exam_on { (if answered { done } else { done + 1 }).clamp(1, n.max(1)) } else { p + 1 };
+                (k, n, answered, done)
+            }),
             _ => None,
         };
+        // Back and forth through the run (not in a practice exam).
+        let nav = match count {
+            Some((k, n, _, _)) if !exam_on => Some((
+                if k > 1 { self.run_order.get(k - 2).copied() } else { None },
+                if k < n { self.run_order.get(k).copied() } else { None },
+            )),
+            _ => None,
+        };
+        if let Some((prev, next)) = nav {
+            let (l, r) = ctx.input(|i| (i.key_pressed(egui::Key::ArrowLeft), i.key_pressed(egui::Key::ArrowRight)));
+            if let Some(id) = prev.filter(|_| l) {
+                action = ViewerAction::Go(id);
+            }
+            if let Some(id) = next.filter(|_| r) {
+                action = ViewerAction::Go(id);
+            }
+        }
         let header = {
             use egui::text::{LayoutJob, TextFormat};
             let mut job = LayoutJob::default();
             let f = |size: f32, color: Color32| TextFormat { font_id: FontId::proportional(size), color, ..Default::default() };
             let sep = |job: &mut LayoutJob| job.append("   ·   ", 0.0, f(14.0, MUTED));
             match count {
-                Some((k, n, answered)) => {
+                Some((k, n, answered, _)) => {
                     let word = if exam_on { "Question" } else { "Card" };
                     job.append(&format!("{word} {k} of {n}"), 0.0, f(16.0, INK));
                     if answered {
@@ -2386,8 +2440,8 @@ impl LearnApp {
             .fixed_size([fit.win_w, 0.0])
             .show(ctx, |ui| {
                 // A thin bar: how far through this round of cards.
-                if let Some((k, n, answered)) = count {
-                    let done = if answered { k } else { k - 1 } as f32 / n as f32;
+                if let Some((_, n, _, done)) = count {
+                    let done = done as f32 / n as f32;
                     let (bar, _) = ui.allocate_exact_size(vec2(ui.available_width(), 5.0), Sense::hover());
                     ui.painter().rect_filled(bar, 2.5, Color32::from_rgb(226, 230, 238));
                     if done > 0.0 {
@@ -2547,6 +2601,26 @@ impl LearnApp {
                     ui.label(RichText::new(hint).size(12.5).color(MUTED));
                 }
 
+                if let Some((prev, next)) = nav {
+                    ui.add_space(2.0);
+                    ui.horizontal(|ui| {
+                        if ui.add_enabled(prev.is_some(), egui::Button::new("‹  Previous card")).on_hover_text("Left arrow key").clicked() {
+                            if let Some(id) = prev {
+                                action = ViewerAction::Go(id);
+                            }
+                        }
+                        ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                            if ui.add_enabled(next.is_some(), egui::Button::new("Next card  ›")).on_hover_text("Right arrow key").clicked() {
+                                if let Some(id) = next {
+                                    action = ViewerAction::Go(id);
+                                }
+                            }
+                            ui.centered_and_justified(|ui| {
+                                ui.label(RichText::new("You can go back to a card you answered and answer it again.").size(12.0).color(MUTED));
+                            });
+                        });
+                    });
+                }
                 if exam_q {
                     ui.label(
                         RichText::new("Practice exam: pick every answer you think is right. You get your result when the run is over.")
@@ -2708,6 +2782,10 @@ impl LearnApp {
             }
             ViewerAction::Close => {
                 self.review = false;
+            }
+            ViewerAction::Go(id) => {
+                self.review = true;
+                self.open_card(id);
             }
         }
     }
@@ -3125,6 +3203,9 @@ impl LearnApp {
                 ui.label(
                     RichText::new("Changes the assistant makes show up here within a second.").size(12.5).color(MUTED),
                 );
+                ui.add_space(6.0);
+                ui.separator();
+                ui.label(RichText::new(format!("Learning Circles {}", env!("CARGO_PKG_VERSION"))).size(12.0).color(MUTED));
             });
         if !open {
             self.settings_open = false;

@@ -2,6 +2,7 @@
 name = "learning-circles"
 version = "0.1.0"
 edition = "2021"
+description = "Learning Circles: learn with index cards, repeat circles and mind maps (after Tony Buzan)."
 
 [[bin]]
 name = "learning-circles"
@@ -22,3 +23,4 @@ flate2 = "1"
 
 [profile.release]
 opt-level = 2
+strip = true
